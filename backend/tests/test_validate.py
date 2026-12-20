@@ -24,6 +24,14 @@ def test_flags_balances_not_matching_summary(sample_report):
     assert len(problems) == 1 and "₹1,32,800" in problems[0].message
 
 
+def test_flags_overdue_and_enquiry_counts_not_matching_summary(sample_report):
+    sample_report.accounts[2].amount_overdue = 5000  # AI put a number in the wrong column
+    sample_report.enquiries.pop()  # AI missed an enquiry
+    messages = [p.message for p in find_problems(sample_report)]
+    assert any("1 accounts with an overdue amount" in m for m in messages)
+    assert any("3 enquiries in the last 12 months" in m and "says 4" in m for m in messages)
+
+
 def test_flags_missing_limit_and_lender(sample_report):
     sample_report.accounts[1].limit_or_sanctioned = 0
     sample_report.accounts[2].lender = ""

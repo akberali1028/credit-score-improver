@@ -30,7 +30,8 @@ EXTRACTION_PROMPT = """You copy a credit report into the provided JSON schema. C
 - account_number_masked: exactly as printed, e.g. "XXXXXXXXXXXX4821".
 - limit_or_sanctioned: the credit limit for cards, the sanctioned amount for loans.
 - account_type: as printed, e.g. "Credit Card", "Two-Wheeler Loan".
-- summary_total_balance / summary_total_accounts: from the report's summary section; null if absent.
+- summary_total_balance, summary_total_accounts, summary_accounts_overdue, summary_enquiries_12m:
+  copy from the report's summary section (enquiries = the "last 12 months" count); null if absent.
 - score: null if the report shows none.
 - Text marked [REDACTED] is personal data: ignore it.
 Never invent accounts, enquiries or values that are not in the report."""

@@ -3,6 +3,8 @@
   "report_date": "2026-12-15",
   "summary_total_balance": 132800,
   "summary_total_accounts": 3,
+  "summary_accounts_overdue": 0,
+  "summary_enquiries_12m": 4,
   "accounts": [
     {
       "lender": "HDFC BANK",

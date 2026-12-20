@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Strict(BaseModel):
@@ -38,8 +40,80 @@ class CreditReport(Strict):
     report_date: str  # ISO date
     summary_total_balance: int | None  # copied from the report's summary box, used to check the AI
     summary_total_accounts: int | None
+    summary_accounts_overdue: int | None
+    summary_enquiries_12m: int | None
     accounts: list[Account]
     enquiries: list[Enquiry]
+
+
+# --- What the analyzer (pure Python) produces ---
+
+Severity = Literal["High", "Medium", "Low"]
+
+
+class Issue(Strict):
+    id: str  # stable across what-ifs, e.g. "utilisation:XXXXXXXXXXXX4821", "enquiries"
+    category: Literal["late_payment", "utilisation", "enquiries", "overdue"]
+    severity: Severity
+    account_ref: str | None
+    title: str  # no numbers in titles, so a what-if can match the same issue before and after
+    evidence: str
+    fix: str
+    explanation: str | None = None  # written by the LLM in M4
+
+
+class Strength(Strict):
+    title: str
+    evidence: str
+
+
+class Analysis(Strict):
+    card_utilisation_overall: float | None  # percent, e.g. 51.4; None when there are no cards
+    per_card_utilisation: dict[str, float]  # account_ref -> percent
+    issues: list[Issue]  # High first, then most recent first
+    strengths: list[Strength]
+    enquiries_last_30d: int
+    enquiries_last_6m: int
+
+
+# --- What-if (chat) ---
+
+class ScenarioChange(Strict):
+    """One pretend change. The LLM picks the kind and copies amounts; Python does the maths."""
+    kind: Literal["pay_down", "set_balance", "clear_overdue", "wait_months"]
+    account_ref: str | None  # required for pay_down / set_balance / clear_overdue
+    amount: int | None  # rupees, for pay_down / set_balance
+    months: int | None  # for wait_months
+
+
+class DiffLine(Strict):
+    label: str
+    before: str
+    after: str
+
+
+# --- Savings ---
+
+class SavingsRequest(Strict):
+    rate: float = Field(gt=0, lt=30)  # % per year
+    principal: int = Field(gt=0)  # rupees outstanding
+    months: int = Field(gt=0, le=480)  # remaining tenure
+    score: int | None = None
+
+
+class SavingsRow(Strict):
+    label: str  # "You now", "If 825+"
+    rate: float
+    emi: int
+    total_interest: int
+    savings: int | None  # vs "You now"; None when this band's rate isn't lower than yours
+
+
+class SavingsResponse(Strict):
+    rows: list[SavingsRow]  # "You now" first
+    lender: str
+    source: str
+    as_of: str
 
 
 # --- API shapes ---
