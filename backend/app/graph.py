@@ -114,13 +114,13 @@ Rules:
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
-def _numbers(text: str) -> set[str]:
+def numbers_in(text: str) -> set[str]:
     return {n.replace(",", "").rstrip(".") for n in NUMBER.findall(text)}
 
 
 def numbers_ok(explanation: str, issue: Issue) -> bool:
     """The guard: every number in the AI's explanation must already be in the issue's own data."""
-    return _numbers(explanation) <= _numbers(f"{issue.title} {issue.evidence} {issue.fix}")
+    return numbers_in(explanation) <= numbers_in(f"{issue.title} {issue.evidence} {issue.fix}")
 
 
 def analyzer_node(state: AnalysisState) -> AnalysisState:

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Strict(BaseModel):
@@ -110,6 +110,32 @@ class DiffLine(Strict):
     label: str
     before: str
     after: str
+
+
+class ChatPlan(Strict):
+    """What the chat LLM returns: words, plus the NEW pretend changes this message asks for."""
+    answer: str
+    changes: list[ScenarioChange]
+
+
+class ChatMessage(Strict):
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=2000)
+
+
+class ChatRequest(Strict):
+    message: str = Field(min_length=1, max_length=500)
+    history: list[ChatMessage] = Field(max_length=6)  # the browser sends only the last 6
+    report: CreditReport  # always the real report; changes are re-applied to a copy every time
+    changes: list[ScenarioChange] = Field(max_length=20)  # every change so far, oldest first
+
+
+class ChatResponse(Strict):
+    answer: str  # written by the AI, number-checked
+    changes: list[ScenarioChange]  # the full stack after this message
+    applied: list[str]  # one plain sentence per change, written by code
+    diff: list[DiffLine]  # real report vs all changes, written by code
+    notes: list[str]  # changes that were skipped or capped, and why
 
 
 # --- API shapes ---

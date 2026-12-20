@@ -1,8 +1,22 @@
 import { configureStore, createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import { analyzeReport, extractReport, fetchSample } from "./api";
-import type { Analysis, CreditReport, ExtractResponse, Problem } from "./types";
+import { analyzeReport, askWhatIf, extractReport, fetchSample } from "./api";
+import type { Analysis, ChatMessage, CreditReport, DiffLine, ExtractResponse, Problem, ScenarioChange } from "./types";
 
 export type Step = "upload" | "review" | "results";
+
+/** Messages per page visit. Each one is a Groq request, and the free tier allows 100 a day per model. */
+export const CHAT_LIMIT = 10;
+
+export type ChatTurn = ChatMessage & { applied?: string[]; diff?: DiffLine[]; notes?: string[] };
+
+type ChatState = {
+  open: boolean;
+  messages: ChatTurn[];
+  changes: ScenarioChange[]; // the stack: every change so far, re-applied to the real report each time
+  busy: boolean;
+  error: string | null;
+  used: number; // answered messages this visit; survives "New report"
+};
 
 type AppState = {
   step: Step;
@@ -15,12 +29,15 @@ type AppState = {
   analysis: Analysis | null;
   explanationsError: string | null;
   focusedIssue: string | null;
+  chat: ChatState;
 };
+
+const freshChat: ChatState = { open: false, messages: [], changes: [], busy: false, error: null, used: 0 };
 
 const initialState: AppState = {
   step: "upload", busy: null, error: null,
   report: null, problems: [], usedFallbackModel: false, offline: false,
-  analysis: null, explanationsError: null, focusedIssue: null,
+  analysis: null, explanationsError: null, focusedIssue: null, chat: freshChat,
 };
 
 const message = (error: { message?: string }) => error.message ?? "Something went wrong. Please try again.";
@@ -30,6 +47,16 @@ export const extract = createAsyncThunk("report/extract", async (file: File | "s
     ? extractReport(await fetchSample(), "Sample_Credit_Report.pdf")
     : extractReport(file, file.name));
 export const runAnalysis = createAsyncThunk("report/analyze", (report: CreditReport) => analyzeReport(report));
+
+export const sendChat = createAsyncThunk<Awaited<ReturnType<typeof askWhatIf>>, string, { state: RootState }>(
+  "chat/send",
+  (message, { getState }) => {
+    const { report, chat } = getState().app;
+    // Last 6 messages, words only: the backend re-reads the report and the change stack itself.
+    const history = chat.messages.slice(-6).map(({ role, content }) => ({ role, content }));
+    return askWhatIf({ message, history, report: report as CreditReport, changes: chat.changes });
+  },
+);
 
 /** Read the PDF, then go straight to the dashboard when the checks found nothing to fix. */
 export const loadReport = (file: File | "sample") => async (dispatch: AppDispatch) => {
@@ -66,7 +93,14 @@ const slice = createSlice({
     dismissError(state) {
       state.error = null;
     },
-    startOver: () => initialState,
+    startOver: (state) => ({ ...initialState, chat: { ...freshChat, used: state.chat.used } }),
+    openChat(state, action: PayloadAction<boolean>) {
+      state.chat.open = action.payload;
+    },
+    /** Back to the real report: empty the stack and the conversation that refers to it. */
+    resetChat(state) {
+      state.chat = { ...freshChat, open: true, used: state.chat.used };
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -95,11 +129,28 @@ const slice = createSlice({
         state.offline = state.offline || action.payload.offline;
         state.focusedIssue = null;
         state.step = "results";
+        state.chat = { ...freshChat, used: state.chat.used }; // a re-read report: old what-ifs no longer apply
+      })
+      .addCase(sendChat.pending, (state, action) => {
+        state.chat.messages.push({ role: "user", content: action.meta.arg });
+        state.chat.busy = true;
+        state.chat.error = null;
+      })
+      .addCase(sendChat.rejected, (state, action) => {
+        state.chat.busy = false;
+        state.chat.error = message(action.error);
+      })
+      .addCase(sendChat.fulfilled, (state, action) => {
+        const { answer, changes, applied, diff, notes } = action.payload;
+        state.chat.busy = false;
+        state.chat.used += 1;
+        state.chat.changes = changes;
+        state.chat.messages.push({ role: "assistant", content: answer, applied, diff, notes });
       });
   },
 });
 
-export const { editField, focusIssue, backToReview, showResults, dismissError, startOver } = slice.actions;
+export const { editField, focusIssue, backToReview, showResults, dismissError, startOver, openChat, resetChat } = slice.actions;
 export const store = configureStore({ reducer: { app: slice.reducer } });
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;

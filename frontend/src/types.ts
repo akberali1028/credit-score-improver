@@ -60,3 +60,18 @@ export type Analysis = {
 };
 
 export type AnalyzeResponse = { analysis: Analysis; explanations_error: string | null; offline: boolean };
+
+export type ScenarioChange = {
+  kind: "pay_down" | "set_balance" | "clear_overdue" | "wait_months";
+  account_ref: string | null;
+  amount: number | null;
+  months: number | null;
+};
+
+export type DiffLine = { label: string; before: string; after: string };
+
+export type ChatMessage = { role: "user" | "assistant"; content: string };
+
+export type ChatRequest = { message: string; history: ChatMessage[]; report: CreditReport; changes: ScenarioChange[] };
+
+export type ChatResponse = { answer: string; changes: ScenarioChange[]; applied: string[]; diff: DiffLine[]; notes: string[] };

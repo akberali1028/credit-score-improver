@@ -20,8 +20,8 @@ def test_pay_59k_on_hdfc(sample_report):
     assert {(d.label, d.before, d.after) for d in diff(sample_report, before, after)} == {
         ("Overall card utilisation", "51.4%", "17.7%"),
         ("HDFC BANK credit card utilisation", "84.0%", "25.0%"),
-        ("HDFC BANK credit card: high utilisation", "High", "resolved"),
-        ("Overall card utilisation", "Medium", "resolved"),
+        ("HDFC BANK credit card: high utilisation", "High impact", "resolved"),
+        ("Overall card utilisation", "Medium impact", "resolved"),
     }
     assert sample_report.accounts[0].current_balance == 84_000  # the real report is untouched
 

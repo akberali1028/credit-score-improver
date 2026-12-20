@@ -1,4 +1,4 @@
-import type { AnalyzeResponse, CreditReport, ExtractResponse } from "./types";
+import type { AnalyzeResponse, ChatRequest, ChatResponse, CreditReport, ExtractResponse } from "./types";
 
 async function call<T>(path: string, init: RequestInit): Promise<T> {
   let response: Response;
@@ -35,3 +35,5 @@ export async function fetchSample(): Promise<Blob> {
 }
 
 export const analyzeReport = (report: CreditReport) => call<AnalyzeResponse>("/api/report/analyze", json({ report }));
+
+export const askWhatIf = (body: ChatRequest) => call<ChatResponse>("/api/report/chat", json(body));

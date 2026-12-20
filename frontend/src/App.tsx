@@ -10,7 +10,7 @@ export function App() {
   const error = useApp((s) => s.error);
 
   return (
-    <div className="app">
+    <div className={`app${step === "results" ? " with-chat" : ""}`}>
       <div className="topbar"><div className="wrap"><span className="wordmark">Credit Score Improver</span></div></div>
       {error && (
         <div className="error-banner" role="alert">

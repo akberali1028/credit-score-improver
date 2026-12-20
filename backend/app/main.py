@@ -5,9 +5,10 @@ from pathlib import Path
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
+from .chat_graph import chat_graph
 from .graph import analysis_graph, intake_graph
 from .llm import AIUnavailable
-from .models import AnalyzeRequest, AnalyzeResponse, CreditReport, ExtractResponse
+from .models import AnalyzeRequest, AnalyzeResponse, ChatRequest, ChatResponse, CreditReport, ExtractResponse
 from .parser import MAX_PDF_BYTES
 from .validate import find_problems
 
@@ -49,15 +50,37 @@ async def extract_report(file: UploadFile = File(...)) -> ExtractResponse:
     )
 
 
-@app.post("/api/report/analyze", response_model=AnalyzeResponse)
-async def analyze_report(request: AnalyzeRequest) -> AnalyzeResponse:
+def _block_bad_dates(report: CreditReport) -> None:
     blocking = [
-        p.message for p in find_problems(request.report)
+        p.message for p in find_problems(report)
         if p.field and p.field.rsplit(".", 1)[-1] in BLOCKING_FIELDS
     ]
     if blocking:
         raise HTTPException(status_code=422, detail=" ".join(blocking))
+
+
+@app.post("/api/report/analyze", response_model=AnalyzeResponse)
+async def analyze_report(request: AnalyzeRequest) -> AnalyzeResponse:
+    _block_bad_dates(request.report)
     state = await analysis_graph.ainvoke({"report": request.report.model_dump()})
     return AnalyzeResponse(
         analysis=state["analysis"], explanations_error=state.get("explanations_error"), offline=False
+    )
+
+
+@app.post("/api/report/chat", response_model=ChatResponse)
+async def chat(request: ChatRequest) -> ChatResponse:
+    _block_bad_dates(request.report)
+    try:
+        state = await chat_graph.ainvoke({
+            "message": request.message,
+            "history": [m.model_dump() for m in request.history],
+            "report": request.report.model_dump(),
+            "changes": [c.model_dump() for c in request.changes],
+        })
+    except AIUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return ChatResponse(
+        answer=state["answer"], changes=state["all_changes"], applied=state.get("applied", []),
+        diff=state.get("diff", []), notes=state["notes"],
     )

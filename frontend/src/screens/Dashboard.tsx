@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ChatPanel } from "../components/ChatPanel";
 import { EnquiryTimeline } from "../components/EnquiryTimeline";
 import { IssueCard } from "../components/IssueCard";
 import { PaymentGrid } from "../components/PaymentGrid";
@@ -86,6 +87,7 @@ export function Dashboard() {
           )}
         </aside>
       </div>
+      <ChatPanel />
     </div>
   );
 }

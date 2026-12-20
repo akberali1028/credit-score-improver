@@ -41,6 +41,19 @@ def apply_changes(report: CreditReport, changes: list[ScenarioChange]) -> tuple[
     return scenario, notes
 
 
+def describe(change: ScenarioChange, report: CreditReport) -> str:
+    """The change in plain words, written by code so the user sees exactly what was applied."""
+    if change.kind == "wait_months":
+        return f"Wait {change.months} months with no new credit applications"
+    acc = next((a for a in report.accounts if a.account_number_masked == change.account_ref), None)
+    who = name(acc) if acc else change.account_ref
+    if change.kind == "clear_overdue":
+        return f"Clear the overdue amount on {who}"
+    if change.kind == "pay_down":
+        return f"Pay {inr(change.amount or 0)} off {who}"
+    return f"Set the {who} balance to {inr(change.amount or 0)}"
+
+
 def _pct(value: float | None) -> str:
     return "no cards" if value is None else f"{value:.1f}%"
 
@@ -66,5 +79,6 @@ def diff(report: CreditReport, before: Analysis, after: Analysis) -> list[DiffLi
         was, now = old.get(issue_id), new.get(issue_id)
         if (was and was.severity) != (now and now.severity):
             lines.append(DiffLine(label=(was or now).title,
-                                  before=was.severity if was else "none", after=now.severity if now else "resolved"))
+                                  before=f"{was.severity} impact" if was else "none",
+                                  after=f"{now.severity} impact" if now else "resolved"))
     return lines
