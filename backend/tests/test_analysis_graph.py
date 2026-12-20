@@ -63,10 +63,3 @@ def test_analyze_endpoint_blocks_bad_dates(fake_explain, sample_report):
     sample_report.accounts[0].payment_history[0].month = "NOV-26"
     bad = client.post("/api/report/analyze", json={"report": sample_report.model_dump()})
     assert bad.status_code == 422 and "should look like 2026-08" in bad.json()["detail"]
-
-
-def test_savings_endpoint():
-    client = TestClient(app)
-    ok = client.post("/api/savings", json={"rate": 8.75, "principal": 5000000, "months": 240, "score": 728})
-    assert ok.status_code == 200 and ok.json()["rows"][3]["savings"] == 567248
-    assert client.post("/api/savings", json={"rate": 0, "principal": 1, "months": 1}).status_code == 422

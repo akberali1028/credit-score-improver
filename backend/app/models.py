@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 
 class Strict(BaseModel):
@@ -110,30 +110,6 @@ class DiffLine(Strict):
     label: str
     before: str
     after: str
-
-
-# --- Savings ---
-
-class SavingsRequest(Strict):
-    rate: float = Field(gt=0, lt=30)  # % per year
-    principal: int = Field(gt=0)  # rupees outstanding
-    months: int = Field(gt=0, le=480)  # remaining tenure
-    score: int | None = None
-
-
-class SavingsRow(Strict):
-    label: str  # "You now", "If 825+"
-    rate: float
-    emi: int
-    total_interest: int
-    savings: int | None  # vs "You now"; None when this band's rate isn't lower than yours
-
-
-class SavingsResponse(Strict):
-    rows: list[SavingsRow]  # "You now" first
-    lender: str
-    source: str
-    as_of: str
 
 
 # --- API shapes ---

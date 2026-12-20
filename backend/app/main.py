@@ -7,11 +7,8 @@ from fastapi.responses import FileResponse
 
 from .graph import analysis_graph, intake_graph
 from .llm import AIUnavailable
-from .models import (
-    AnalyzeRequest, AnalyzeResponse, CreditReport, ExtractResponse, SavingsRequest, SavingsResponse,
-)
+from .models import AnalyzeRequest, AnalyzeResponse, CreditReport, ExtractResponse
 from .parser import MAX_PDF_BYTES
-from .savings import compare
 from .validate import find_problems
 
 # Fields the analyzer can't work without: a bad date or month here would break the maths.
@@ -64,8 +61,3 @@ async def analyze_report(request: AnalyzeRequest) -> AnalyzeResponse:
     return AnalyzeResponse(
         analysis=state["analysis"], explanations_error=state.get("explanations_error"), offline=False
     )
-
-
-@app.post("/api/savings", response_model=SavingsResponse)
-async def savings(request: SavingsRequest) -> SavingsResponse:
-    return compare(request)

@@ -1,7 +1,7 @@
 # Credit Score Improver
 
-Upload your credit report PDF and see **where you lost points, what it costs you on your home loan,
-and what to do about it**. Then ask "what if…" questions in a chat.
+Upload your credit report PDF and see **where you lost points, month by month, and what to do about it**.
+Then ask "what if…" questions in a chat.
 
 > The sample report in `samples/` is **fictional**. The person and accounts do not exist.
 
@@ -16,9 +16,7 @@ that confusion has a real cost: a lower band can mean lakhs more in interest ove
 1. **Where you lost points:** a month-by-month payment grid per account, ranked issues (late
    payments, high card utilisation, too many enquiries, overdue amounts) with a concrete fix for each,
    and your strengths.
-2. **What it is costing you:** enter your home loan rate, balance and tenure to see your EMI and
-   total interest next to the rates for better score bands (example rates from one lender).
-3. **What-if chat:** "What if I pay ₹59k on my HDFC card?" The analysis reruns and shows what
+2. **What-if chat:** "What if I pay ₹59k on my HDFC card?" The analysis reruns and shows what
    changes. What-ifs stack, and Reset clears them.
 
 ## How it works
@@ -29,8 +27,9 @@ flowchart LR
   T -->|mask name / PAN / DOB| R[Redacted text]
   R -->|LLM 20B, strict JSON| E[CreditReport]
   E -->|checks fail?| F[Retry with 120B]
-  E & F --> V[User reviews and fixes fields]
-  V -->|pure Python rules| A[Analysis]
+  E & F -->|checks pass| A[Analysis: pure Python rules]
+  E & F -->|problems left| V[User fixes the flagged fields]
+  V --> A
   A -->|LLM explains, no new numbers| D[Dashboard]
   D --> C[What-if chat: LLM picks the change, Python recalculates]
 ```
@@ -38,14 +37,15 @@ flowchart LR
 ### AI reads, code calculates
 
 The LLM does only three things: it reads the report into a fixed JSON shape, explains each issue
-in plain language, and understands chat messages. **Every number** (utilisation, counts, EMI,
-interest, savings) comes from deterministic, unit-tested Python. The app never predicts a score or
-claims exact points. Savings are always "*if* you reach band X".
+in plain language, and understands chat messages. **Every number** (utilisation, counts, dates,
+amounts to pay) comes from deterministic, unit-tested Python. The app never predicts a score or
+claims exact points.
 
 The AI's work is checked:
 - its extraction must pass validation (payment codes, balances add up to the report's summary
   total), or it is retried with a larger model;
-- the user reviews and can correct every field before analysis;
+- if any check still fails, the user fixes the flagged fields before analysis, and every field
+  stays editable from the dashboard;
 - an explanation that mentions a number that isn't in the data is dropped.
 
 ## Privacy
@@ -89,6 +89,8 @@ Groq (`gpt-oss-20b`, `gpt-oss-120b` fallback) · Postgres 16.
 
 ## Roadmap (not built)
 
+- What a better score is worth on your home loan: your EMI and total interest next to the rates
+  lenders give higher score bands, using the loan details a lending app already holds
 - WhatsApp reminders before each card's statement date
 - Error finder and dispute letter (RBI's 30-day resolution rule)
 - "Don't close your oldest card" warning
