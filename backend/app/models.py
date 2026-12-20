@@ -150,3 +150,12 @@ class ExtractResponse(Strict):
     problems: list[Problem]
     used_fallback_model: bool
     offline: bool
+
+
+class SaveRequest(Strict):
+    report: CreditReport
+    analysis: Analysis
+
+
+class SaveResponse(Strict):
+    id: str

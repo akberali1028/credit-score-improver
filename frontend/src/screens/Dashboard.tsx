@@ -6,7 +6,7 @@ import { PaymentGrid } from "../components/PaymentGrid";
 import { UtilisationBars } from "../components/UtilisationBars";
 import { niceDate } from "../format";
 import { useApp, useAppDispatch } from "../hooks";
-import { backToReview, startOver } from "../store";
+import { backToReview, save, startOver } from "../store";
 import type { Analysis, CreditReport } from "../types";
 
 /** Counts up to the score once, on load (a plain-CSS/JS take on Magic UI's NumberTicker). */
@@ -34,6 +34,7 @@ export function Dashboard() {
   const analysis = useApp((s) => s.analysis) as Analysis;
   const explanationsError = useApp((s) => s.explanationsError);
   const offline = useApp((s) => s.offline);
+  const saved = useApp((s) => s.save);
   const score = useCountUp(report.score);
 
   return (
@@ -52,6 +53,10 @@ export function Dashboard() {
             </dl>
             <div className="summary-actions">
               {offline && <span className="badge">Offline demo data</span>}
+              <button className="secondary" onClick={() => dispatch(save())} disabled={saved !== "idle"}
+                title="Stores what we read and found. Never the PDF.">
+                {saved === "saving" ? "Saving…" : saved === "saved" ? "Saved ✓" : "Save analysis"}
+              </button>
               <button className="secondary" onClick={() => dispatch(startOver())}>New report</button>
             </div>
           </div>

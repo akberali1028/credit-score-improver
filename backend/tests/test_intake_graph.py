@@ -58,5 +58,6 @@ def test_extract_endpoint_errors(fake_llm, sample_pdf):
     assert not_pdf.status_code == 400
 
     answers[DEFAULT_MODEL] = AIUnavailable("Too many requests. Try again in a bit.")
-    busy = client.post("/api/report/extract", files={"file": ("r.pdf", sample_pdf, "application/pdf")})
+    other_pdf = sample_pdf + b"\n% not the sample\n"  # the sample itself falls back to offline data
+    busy = client.post("/api/report/extract", files={"file": ("r.pdf", other_pdf, "application/pdf")})
     assert busy.status_code == 503 and busy.json()["detail"].startswith("Too many requests")

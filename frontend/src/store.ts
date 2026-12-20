@@ -1,5 +1,5 @@
 import { configureStore, createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import { analyzeReport, askWhatIf, extractReport, fetchSample } from "./api";
+import { analyzeReport, askWhatIf, extractReport, fetchSample, saveAnalysis } from "./api";
 import type { Analysis, ChatMessage, CreditReport, DiffLine, ExtractResponse, Problem, ScenarioChange } from "./types";
 
 export type Step = "upload" | "review" | "results";
@@ -30,6 +30,7 @@ type AppState = {
   explanationsError: string | null;
   focusedIssue: string | null;
   chat: ChatState;
+  save: "idle" | "saving" | "saved";
 };
 
 const freshChat: ChatState = { open: false, messages: [], changes: [], busy: false, error: null, used: 0 };
@@ -37,7 +38,7 @@ const freshChat: ChatState = { open: false, messages: [], changes: [], busy: fal
 const initialState: AppState = {
   step: "upload", busy: null, error: null,
   report: null, problems: [], usedFallbackModel: false, offline: false,
-  analysis: null, explanationsError: null, focusedIssue: null, chat: freshChat,
+  analysis: null, explanationsError: null, focusedIssue: null, chat: freshChat, save: "idle",
 };
 
 const message = (error: { message?: string }) => error.message ?? "Something went wrong. Please try again.";
@@ -57,6 +58,11 @@ export const sendChat = createAsyncThunk<Awaited<ReturnType<typeof askWhatIf>>, 
     return askWhatIf({ message, history, report: report as CreditReport, changes: chat.changes });
   },
 );
+
+export const save = createAsyncThunk<{ id: string }, void, { state: RootState }>("report/save", (_, { getState }) => {
+  const { report, analysis } = getState().app;
+  return saveAnalysis(report as CreditReport, analysis as Analysis);
+});
 
 /** Read the PDF, then go straight to the dashboard when the checks found nothing to fix. */
 export const loadReport = (file: File | "sample") => async (dispatch: AppDispatch) => {
@@ -130,7 +136,11 @@ const slice = createSlice({
         state.focusedIssue = null;
         state.step = "results";
         state.chat = { ...freshChat, used: state.chat.used }; // a re-read report: old what-ifs no longer apply
+        state.save = "idle";
       })
+      .addCase(save.pending, (state) => { state.save = "saving"; state.error = null; })
+      .addCase(save.rejected, (state, action) => { state.save = "idle"; state.error = message(action.error); })
+      .addCase(save.fulfilled, (state) => { state.save = "saved"; })
       .addCase(sendChat.pending, (state, action) => {
         state.chat.messages.push({ role: "user", content: action.meta.arg });
         state.chat.busy = true;

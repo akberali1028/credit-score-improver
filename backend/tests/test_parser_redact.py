@@ -16,7 +16,7 @@ def test_sample_pdf_tables_come_out_clean(sample_pdf):
     assert text.index("XXXXXXXXXXXX4821") < text.index("HDFC BANK")
 
 
-@pytest.mark.parametrize("content", [b"hello", b"PK\x03\x04 a zip file"])
+@pytest.mark.parametrize("content", [b"hello", b"PK\x03\x04 a zip file", b"%PDF-1.4 damaged"])
 def test_rejects_non_pdf(content):
     with pytest.raises(ValueError, match="PDF"):
         pdf_to_text(content)

@@ -3,6 +3,7 @@ from __future__ import annotations
 from io import BytesIO
 
 import pdfplumber
+from pdfplumber.utils.exceptions import PdfminerException
 
 MAX_PDF_BYTES = 5 * 1024 * 1024
 
@@ -23,6 +24,19 @@ def pdf_to_text(content: bytes) -> str:
     if len(content) > MAX_PDF_BYTES:
         raise ValueError("Please upload a PDF under 5 MB.")
 
+    try:
+        blocks = _blocks(content)
+    except PdfminerException as exc:  # damaged, or password-protected
+        raise ValueError("We couldn't open this PDF. It may be damaged or password-protected.") from exc
+    text = "\n".join(b[2] for b in sorted(blocks, key=lambda b: (b[0], b[1]))).strip()
+    if not text:
+        raise ValueError(
+            "This PDF has no readable text. It may be a scan; download the report as a PDF from the bureau instead."
+        )
+    return text
+
+
+def _blocks(content: bytes) -> list[tuple[int, float, str]]:
     blocks: list[tuple[int, float, str]] = []  # (page number, distance from top, text)
     with pdfplumber.open(BytesIO(content)) as pdf:
         for number, page in enumerate(pdf.pages):
@@ -36,10 +50,4 @@ def pdf_to_text(content: bytes) -> str:
             # Lines like "Account 1 | Account Number: XXXX4821" and the report date sit outside tables.
             for line in outside.extract_text_lines():
                 blocks.append((number, line["top"], line["text"]))
-
-    text = "\n".join(b[2] for b in sorted(blocks, key=lambda b: (b[0], b[1]))).strip()
-    if not text:
-        raise ValueError(
-            "This PDF has no readable text. It may be a scan; download the report as a PDF from the bureau instead."
-        )
-    return text
+    return blocks
