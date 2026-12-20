@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from .llm import DEFAULT_MODEL, FALLBACK_MODEL, structured_completion
-from .models import CreditReport
+from .analyzer import analyze
+from .llm import DEFAULT_MODEL, FALLBACK_MODEL, AIUnavailable, structured_completion
+from .models import CreditReport, Explanations, Issue
 from .parser import pdf_to_text
 from .redact import redact
 from .validate import find_problems
@@ -89,3 +91,80 @@ def build_intake_graph():
 
 
 intake_graph = build_intake_graph()
+
+
+# --- Analysis graph: analyzer (pure Python) -> explain (LLM words only) ---
+
+class AnalysisState(TypedDict, total=False):
+    report: dict
+    analysis: dict
+    explanations_error: str | None
+
+
+EXPLAIN_PROMPT = """You explain credit report issues to an ordinary person in India, in plain, friendly English.
+For each issue, write 2-3 short sentences: why it matters to lenders and the credit score, and why the
+fix helps. Speak to the user as "you".
+Rules:
+- Use ONLY the facts given for that issue. Do not add facts, rates or examples.
+- Do not write any digits, unless copied exactly from that issue's evidence or fix.
+- Never predict a score, a number of points, or that a fix guarantees anything.
+- Return one item per issue, with its issue_id exactly as given."""
+
+NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+
+def _numbers(text: str) -> set[str]:
+    return {n.replace(",", "").rstrip(".") for n in NUMBER.findall(text)}
+
+
+def numbers_ok(explanation: str, issue: Issue) -> bool:
+    """The guard: every number in the AI's explanation must already be in the issue's own data."""
+    return _numbers(explanation) <= _numbers(f"{issue.title} {issue.evidence} {issue.fix}")
+
+
+def analyzer_node(state: AnalysisState) -> AnalysisState:
+    return {"analysis": analyze(CreditReport.model_validate(state["report"])).model_dump()}
+
+
+async def explain_node(state: AnalysisState) -> AnalysisState:
+    issues = [Issue.model_validate(i) for i in state["analysis"]["issues"]]
+    if not issues:
+        return {"explanations_error": None}
+    facts = "\n\n".join(
+        f"issue_id: {i.id}\ntitle: {i.title}\nseverity: {i.severity}\nevidence: {i.evidence}\nfix: {i.fix}"
+        for i in issues
+    )
+    try:
+        result = await structured_completion(
+            system_prompt=EXPLAIN_PROMPT, user_prompt=facts, schema=Explanations, model=DEFAULT_MODEL
+        )
+    except AIUnavailable as exc:  # analysis still works; only the AI paragraphs are missing
+        return {"explanations_error": str(exc)}
+    except ValueError as exc:
+        log.warning("Explanations unusable: %s", exc)
+        return {"explanations_error": "AI explanations aren't available right now."}
+
+    by_id = {i.id: i for i in issues}
+    for item in result.explanations:
+        issue = by_id.get(item.issue_id)
+        if issue is None:
+            continue
+        if numbers_ok(item.explanation, issue):
+            issue.explanation = item.explanation.strip()
+        else:
+            log.warning("Dropped explanation for %s: it has numbers not in the data", issue.id)
+    analysis = dict(state["analysis"], issues=[i.model_dump() for i in issues])
+    return {"analysis": analysis, "explanations_error": None}
+
+
+def build_analysis_graph():
+    graph = StateGraph(AnalysisState)
+    graph.add_node("analyzer", analyzer_node)
+    graph.add_node("explain", explain_node)
+    graph.add_edge(START, "analyzer")
+    graph.add_edge("analyzer", "explain")
+    graph.add_edge("explain", END)
+    return graph.compile()
+
+
+analysis_graph = build_analysis_graph()

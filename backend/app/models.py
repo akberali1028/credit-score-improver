@@ -76,6 +76,26 @@ class Analysis(Strict):
     enquiries_last_6m: int
 
 
+class Explanation(Strict):
+    issue_id: str
+    explanation: str
+
+
+class Explanations(Strict):
+    """What the explain LLM returns: words only, matched back to issues by id."""
+    explanations: list[Explanation]  # not "items": that name breaks Groq's strict schema check
+
+
+class AnalyzeRequest(Strict):
+    report: CreditReport
+
+
+class AnalyzeResponse(Strict):
+    analysis: Analysis
+    explanations_error: str | None  # set when the AI paragraphs couldn't be written
+    offline: bool
+
+
 # --- What-if (chat) ---
 
 class ScenarioChange(Strict):
