@@ -12,7 +12,7 @@ def fake_llm(monkeypatch, sample_report):
     calls: list[tuple[str, str]] = []
     answers: dict = {DEFAULT_MODEL: sample_report, FALLBACK_MODEL: sample_report}
 
-    async def fake(*, system_prompt, user_prompt, schema, model):
+    async def fake(*, system_prompt, user_prompt, schema, model, backup_model=None):
         calls.append((model, user_prompt))
         answer = answers[model]
         if isinstance(answer, Exception):

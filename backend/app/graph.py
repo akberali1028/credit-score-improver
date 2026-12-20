@@ -47,10 +47,11 @@ def redact_node(state: IntakeState) -> IntakeState:
     return {"text": redact(state["text"])}
 
 
-async def _extract(text: str, model: str) -> tuple[dict | None, list[dict]]:
+async def _extract(text: str, model: str, backup: str) -> tuple[dict | None, list[dict]]:
     try:
         report = await structured_completion(
-            system_prompt=EXTRACTION_PROMPT, user_prompt=text, schema=CreditReport, model=model
+            system_prompt=EXTRACTION_PROMPT, user_prompt=text, schema=CreditReport, model=model,
+            backup_model=backup,
         )
     except ValueError as exc:  # the model's answer didn't fit the schema
         log.warning("Extraction with %s failed: %s", model, exc)
@@ -59,7 +60,7 @@ async def _extract(text: str, model: str) -> tuple[dict | None, list[dict]]:
 
 
 async def report_extraction(state: IntakeState) -> IntakeState:
-    report, problems = await _extract(state["text"], DEFAULT_MODEL)
+    report, problems = await _extract(state["text"], DEFAULT_MODEL, FALLBACK_MODEL)
     return {"report": report, "problems": problems, "used_fallback_model": False}
 
 
@@ -68,7 +69,7 @@ def needs_fallback(state: IntakeState) -> Literal["fallback", "done"]:
 
 
 async def extraction_fallback(state: IntakeState) -> IntakeState:
-    report, problems = await _extract(state["text"], FALLBACK_MODEL)
+    report, problems = await _extract(state["text"], FALLBACK_MODEL, DEFAULT_MODEL)
     if report is None:  # the bigger model did worse: keep the first attempt
         return {"used_fallback_model": True}
     return {"report": report, "problems": problems, "used_fallback_model": True}
@@ -136,7 +137,9 @@ async def explain_node(state: AnalysisState) -> AnalysisState:
     )
     try:
         result = await structured_completion(
-            system_prompt=EXPLAIN_PROMPT, user_prompt=facts, schema=Explanations, model=DEFAULT_MODEL
+            system_prompt=EXPLAIN_PROMPT, user_prompt=facts, schema=Explanations,
+            # 120B here so one upload doesn't spend 20B's whole per-minute limit (extraction uses 20B).
+            model=FALLBACK_MODEL, backup_model=DEFAULT_MODEL,
         )
     except AIUnavailable as exc:  # analysis still works; only the AI paragraphs are missing
         return {"explanations_error": str(exc)}

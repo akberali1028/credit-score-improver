@@ -23,18 +23,32 @@ class AIUnavailable(Exception):
 
 
 async def structured_completion(
-    *, system_prompt: str, user_prompt: str, schema: type[ModelT], model: str = DEFAULT_MODEL
+    *, system_prompt: str, user_prompt: str, schema: type[ModelT], model: str = DEFAULT_MODEL,
+    backup_model: str | None = None,
 ) -> ModelT:
     """Request schema-constrained JSON and validate it before graph state is updated.
 
-    Raises AIUnavailable when Groq can't be used, ValueError when the model's answer is unusable.
+    Each Groq model has its own per-minute token limit, so when `model` is rate-limited we try
+    `backup_model` once. Raises AIUnavailable when Groq can't be used, ValueError when the
+    model's answer is unusable.
     """
+    try:
+        return await _complete(system_prompt, user_prompt, schema, model)
+    except AIUnavailable as exc:
+        if backup_model is None or not isinstance(exc.__cause__, groq.RateLimitError):
+            raise
+        log.warning("%s is rate-limited, trying %s", model, backup_model)
+        return await _complete(system_prompt, user_prompt, schema, backup_model)
+
+
+async def _complete(system_prompt: str, user_prompt: str, schema: type[ModelT], model: str) -> ModelT:
     api_key = os.getenv("GROQ_API_KEY")
     if not api_key:
         log.error("GROQ_API_KEY is missing from .env")
         raise AIUnavailable("Something went wrong on our side. Please try again later.")
     try:
-        async with AsyncGroq(api_key=api_key, timeout=60) as client:
+        # max_retries=0: on a rate limit, switching model is faster than the SDK's wait-and-retry.
+        async with AsyncGroq(api_key=api_key, timeout=60, max_retries=0) as client:
             completion = await client.chat.completions.create(
                 model=model,
                 temperature=0,

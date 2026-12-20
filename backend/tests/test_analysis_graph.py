@@ -13,7 +13,7 @@ def fake_explain(monkeypatch):
     """Replace Groq for the explain node. Set box["answer"] to Explanations or an exception."""
     box: dict = {}
 
-    async def fake(*, system_prompt, user_prompt, schema, model):
+    async def fake(*, system_prompt, user_prompt, schema, model, backup_model=None):
         box["prompt"] = user_prompt
         if isinstance(box["answer"], Exception):
             raise box["answer"]
