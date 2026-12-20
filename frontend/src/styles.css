@@ -1,0 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+* { box-sizing: border-box; }
+body { margin: 0; background: #f5f7fb; color: #24324a; font-family: Inter, sans-serif; }
+.shell { max-width: 1200px; margin: 24px auto; padding: 0 16px; }

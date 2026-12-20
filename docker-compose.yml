@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: creditscore-postgres
+    environment:
+      POSTGRES_DB: creditscore
+      POSTGRES_USER: creditscore
+      POSTGRES_PASSWORD: creditscore
+    ports:
+      - "5432:5432"
+    volumes:
+      - creditscore_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U creditscore -d creditscore"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  creditscore_postgres_data:

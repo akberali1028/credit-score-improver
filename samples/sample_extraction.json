@@ -1,0 +1,65 @@
+{
+  "score": 728,
+  "report_date": "2026-12-15",
+  "summary_total_balance": 132800,
+  "summary_total_accounts": 3,
+  "accounts": [
+    {
+      "lender": "HDFC BANK",
+      "account_type": "Credit Card",
+      "account_number_masked": "XXXXXXXXXXXX4821",
+      "date_opened": "2021-08-12",
+      "limit_or_sanctioned": 100000,
+      "current_balance": 84000,
+      "amount_overdue": 0,
+      "payment_history": [
+        {"month": "2026-11", "code": "000"}, {"month": "2026-10", "code": "000"},
+        {"month": "2026-09", "code": "000"}, {"month": "2026-08", "code": "030"},
+        {"month": "2026-07", "code": "000"}, {"month": "2026-06", "code": "000"},
+        {"month": "2026-05", "code": "000"}, {"month": "2026-04", "code": "000"},
+        {"month": "2026-03", "code": "000"}, {"month": "2026-02", "code": "000"},
+        {"month": "2026-01", "code": "000"}, {"month": "2025-12", "code": "000"}
+      ]
+    },
+    {
+      "lender": "STATE BANK OF INDIA",
+      "account_type": "Credit Card",
+      "account_number_masked": "XXXXXXXXXXXX1107",
+      "date_opened": "2019-06-18",
+      "limit_or_sanctioned": 75000,
+      "current_balance": 6000,
+      "amount_overdue": 0,
+      "payment_history": [
+        {"month": "2026-11", "code": "000"}, {"month": "2026-10", "code": "000"},
+        {"month": "2026-09", "code": "000"}, {"month": "2026-08", "code": "000"},
+        {"month": "2026-07", "code": "000"}, {"month": "2026-06", "code": "000"},
+        {"month": "2026-05", "code": "000"}, {"month": "2026-04", "code": "000"},
+        {"month": "2026-03", "code": "000"}, {"month": "2026-02", "code": "000"},
+        {"month": "2026-01", "code": "000"}, {"month": "2025-12", "code": "000"}
+      ]
+    },
+    {
+      "lender": "HERO FINCORP LTD",
+      "account_type": "Two-Wheeler Loan",
+      "account_number_masked": "TW2401XXXX7765",
+      "date_opened": "2024-01-10",
+      "limit_or_sanctioned": 110000,
+      "current_balance": 42800,
+      "amount_overdue": 0,
+      "payment_history": [
+        {"month": "2026-11", "code": "000"}, {"month": "2026-10", "code": "000"},
+        {"month": "2026-09", "code": "000"}, {"month": "2026-08", "code": "000"},
+        {"month": "2026-07", "code": "000"}, {"month": "2026-06", "code": "000"},
+        {"month": "2026-05", "code": "000"}, {"month": "2026-04", "code": "000"},
+        {"month": "2026-03", "code": "000"}, {"month": "2026-02", "code": "000"},
+        {"month": "2026-01", "code": "000"}, {"month": "2025-12", "code": "000"}
+      ]
+    }
+  ],
+  "enquiries": [
+    {"lender": "KOTAK MAHINDRA BANK", "date": "2026-12-02", "purpose": "Credit Card", "amount": 100000},
+    {"lender": "ICICI BANK", "date": "2026-11-18", "purpose": "Credit Card", "amount": 150000},
+    {"lender": "NAVI FINSERV LTD", "date": "2026-10-29", "purpose": "Personal Loan", "amount": 200000},
+    {"lender": "AU SMALL FINANCE BANK", "date": "2026-09-07", "purpose": "Credit Card", "amount": 50000}
+  ]
+}
